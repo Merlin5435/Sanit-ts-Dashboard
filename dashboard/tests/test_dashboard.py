@@ -178,3 +178,29 @@ def test_abgleich_rezepte_abrechnungen(dienst):
     assert "Rezept fehlt im Archiv" in typen and "Noch nicht abgerechnet" in typen
     assert b["kennzahlen"]["absetzungen_anzahl"] > 0
     assert any(p["titel"].startswith("Rezept-Scans") for p in b["punkte"])
+
+
+def test_passwortschutz(dienst):
+    dienst.cfg.passwort = "geheim"
+    c = create_app(dienst).test_client()
+    assert c.get("/").status_code == 401
+    import base64
+    ok = {"Authorization": "Basic " + base64.b64encode(b"chef:geheim").decode()}
+    falsch = {"Authorization": "Basic " + base64.b64encode(b"chef:falsch").decode()}
+    assert c.get("/", headers=falsch).status_code == 401
+    assert c.get("/", headers=ok).status_code == 200
+
+
+def test_zertifikat(tmp_path):
+    from dashboard.__main__ import zertifikat
+    crt, key = zertifikat(str(tmp_path))
+    assert open(crt).read().startswith("-----BEGIN CERTIFICATE")
+
+
+def test_vollversion_meldet_fehlende_einstellungen(monkeypatch):
+    from dashboard.__main__ import baue_dienst_echt
+    for n in ("SAN6_BASE_URL", "GRAPH_TENANT_ID", "DASHBOARD_PASSWORT"):
+        monkeypatch.delenv(n, raising=False)
+    with pytest.raises(SystemExit) as e:
+        baue_dienst_echt(lade_config(), db_pfad=":memory:")
+    assert "SAN6_BASE_URL" in str(e.value)

@@ -18,6 +18,8 @@ def lade_env_datei(pfad: str) -> None:
         if not zeile or zeile.startswith("#") or "=" not in zeile:
             continue
         k, v = zeile.split("=", 1)
+        if " #" in v or "\t#" in v:              # Kommentar hinter dem Wert abschneiden
+            v = v.replace("\t#", " #").split(" #", 1)[0]
         os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
 
 
@@ -32,6 +34,10 @@ class Config:
     chef_nummer: str        # san6-Mitarbeiternummer des Chefs
     chef_postfach: str      # Outlook-Postfach des Chefs
     hotline_gruppe: str     # Orga-Gruppe, an die die KI-Hotline Anliegen schickt
+    host: str = "127.0.0.1"  # 0.0.0.0 = auch aus dem Netz erreichbar (Vollversion)
+    passwort: str = ""       # Passwort für den Browser-Zugang (Pflicht in der Vollversion)
+    https: bool = False      # eigenes Zertifikat erzeugen und verschlüsselt ausliefern
+    zusatz_url: str = ""     # Telefonie-Statistik / Absetzungen (Quelle noch offen)
 
     @property
     def ki_aktiv(self) -> bool:
@@ -49,4 +55,8 @@ def lade_config() -> Config:
         chef_nummer=_env("CHEF_SAN6_NUMMER", "001"),
         chef_postfach=_env("CHEF_POSTFACH", "chef@sanitaetshaus-beispiel.de"),
         hotline_gruppe=_env("HOTLINE_ORGA_GRUPPE", "00"),
+        host=_env("DASHBOARD_HOST", "127.0.0.1"),
+        passwort=_env("DASHBOARD_PASSWORT"),
+        https=_env("DASHBOARD_HTTPS", "0").lower() in ("1", "ja", "true"),
+        zusatz_url=_env("ZUSATZ_URL"),
     )
