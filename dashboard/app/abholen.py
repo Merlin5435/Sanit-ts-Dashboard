@@ -5,7 +5,9 @@ an die KI geht nur, was kuerzel.py daraus macht.
 """
 from __future__ import annotations
 
+import html
 import logging
+import re
 from datetime import date, datetime, timedelta
 
 from topm_gateway.graph_client import GraphClient
@@ -150,17 +152,27 @@ def san6_daten(client: San6Client, cfg: Config, heute: date) -> dict:
     return out
 
 
+def _als_text(inhalt: str) -> str:
+    """Outlook liefert den Mailtext oft als HTML – für die Anzeige in reinen Text umwandeln."""
+    if "<" not in inhalt:
+        return inhalt.strip()
+    t = re.sub(r"(?is)<(script|style|head).*?</\1>", "", inhalt)
+    t = re.sub(r"(?i)<br\s*/?>|</p>|</div>|</li>|</tr>", "\n", t)
+    t = html.unescape(re.sub(r"<[^>]+>", "", t))
+    return re.sub(r"\n\s*\n+", "\n\n", t).strip()
+
+
 def outlook_daten(graph: GraphClient, postfach: str, heute: date) -> dict:
     out: dict = {"fehler": [], "mails": [], "termine": []}
     try:
-        r = graph._req("GET", f"/users/{postfach}/mailFolders/inbox/messages", params={"$top": 30})
+        r = graph._req("GET", f"/users/{postfach}/mailFolders/inbox/messages", params={"$top": 50, "$orderby": "receivedDateTime desc"})
         for m in r.json().get("value", []):
             out["mails"].append({
                 "id": m["id"], "betreff": m.get("subject", ""),
                 "von": m["from"]["emailAddress"].get("name", ""), "adresse": m["from"]["emailAddress"].get("address", ""),
                 "zeit": m.get("receivedDateTime", ""), "gelesen": m.get("isRead", False),
                 "markiert": (m.get("flag") or {}).get("flagStatus") == "flagged",
-                "text": (m.get("body") or {}).get("content") or m.get("bodyPreview", "")})
+                "text": _als_text((m.get("body") or {}).get("content") or m.get("bodyPreview", ""))})
     except Exception as e:
         out["fehler"].append(f"Outlook Mails: {e}")
     try:

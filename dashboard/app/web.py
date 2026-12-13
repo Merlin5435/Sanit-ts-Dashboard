@@ -69,6 +69,11 @@ def create_app(dienst: Dienst) -> Flask:
         except KIFehler as e:
             return jsonify({"fehler": str(e)}), 503
 
+    @app.get("/api/mail/<mail_id>")
+    def mail(mail_id: str):
+        m = dienst.mail(mail_id)
+        return (jsonify(m), 200) if m else (jsonify({"fehler": "Die Mail wurde nicht gefunden."}), 404)
+
     @app.post("/api/entwurf/<mail_id>")
     def entwurf(mail_id: str):
         try:

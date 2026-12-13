@@ -108,6 +108,12 @@ header h1{font-size:24px}
 .legend{display:flex;gap:10px;flex-wrap:wrap;font-size:11.5px;color:var(--muted)}
 .legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px}
 .leer{color:var(--muted);font-size:13px;padding:6px 0}
+.mails li{cursor:pointer}
+.mails li:hover{background:var(--sunk)}
+.mails .mz{min-width:0;flex:1}
+.mails .mz div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mails .neu{font-weight:600}
+.mailtext{white-space:pre-wrap;font:inherit;font-size:13.5px;line-height:1.5;margin:10px 0}
 dialog{border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--text);max-width:min(860px,calc(100vw - 32px));width:100%;padding:0}
 dialog::backdrop{background:rgba(0,0,0,.35)}
 .dlg-head{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line)}
@@ -160,7 +166,7 @@ textarea{width:100%;min-height:260px;border:1px solid var(--line);border-radius:
       </div>
     </section>
     <section class="tile" data-id="termine"><div class="thead"><h3>Termine heute</h3><small>Outlook + san6</small></div><div class="tbody"><ul class="rows" id="termine"></ul></div></section>
-    <section class="tile" data-id="postfach"><div class="thead"><h3>Postfach</h3><small id="pf-anz"></small></div><div class="tbody"><ul class="rows" id="postfach"></ul></div></section>
+    <section class="tile" data-id="postfach"><div class="thead"><h3>Outlook-Postfach</h3><small id="pf-anz"></small></div><div class="tbody"><ul class="rows mails" id="postfach"></ul></div></section>
     <section class="tile" data-id="hotline"><div class="thead"><h3>Hotline-Anliegen offen</h3><small>aus san6-Orgas</small></div><div class="tbody"><ul class="rows" id="hotline"></ul></div></section>
     <section class="tile" data-id="opdetail"><div class="thead"><h3>Offene Patientenrechnungen</h3></div><div class="tbody">
       <div class="age" id="or-bar"></div>
@@ -173,7 +179,7 @@ textarea{width:100%;min-height:260px;border:1px solid var(--line);border-radius:
     <section class="tile kpi" data-id="kv"><div class="thead"><h3>Offene KVs</h3><span class="pill warn" id="k-kv-p"></span></div><div class="tbody"><div class="big num" id="k-kv"></div></div></section>
     <section class="tile kpi" data-id="auftraege"><div class="thead"><h3>Offene Aufträge</h3><span class="pill" id="k-auf-p"></span></div><div class="tbody"><div class="big num" id="k-auf"></div></div></section>
     <section class="tile kpi" data-id="mahnung"><div class="thead"><h3>Mahnungen Stufe 3 + 4</h3><span class="pill bad" id="k-mahn-p"></span></div><div class="tbody"><div class="big num" id="k-mahn"></div></div></section>
-    <section class="tile kpi" data-id="abwesend"><div class="thead"><h3>Abwesend heute</h3></div><div class="tbody"><div id="k-abw" style="font-size:13px"></div></div></section>
+    <section class="tile kpi" data-id="abwesend"><div class="thead"><h3>Krank / Urlaub</h3></div><div class="tbody"><div id="k-abw" style="font-size:13px"></div></div></section>
     <section class="tile" data-id="pruefung"><div class="thead"><h3>Rezeptprüfung vor der Abrechnung</h3><small>gegen Absetzungen der letzten 3 Wochen</small></div><div class="tbody"><ul class="rows" id="pruefung"></ul></div></section>
     <section class="tile" data-id="abrechnung"><div class="thead"><h3>Offene Abrechnungen</h3><small id="abr-sum"></small></div><div class="tbody"><ul class="rows" id="abrechnung"></ul></div></section>
   </div>
@@ -317,8 +323,12 @@ function zeichnen() {
   assistentStart();
   $("termine").replaceChildren(...(B.termine.length ? B.termine.map(t => h("li", {}, h("span", {}, t.zeit + " " + t.titel), h("small", {}, t.quelle))) : [h("li", {class: "leer"}, "Keine Termine")]));
   const k = B.kennzahlen;
-  $("pf-anz").textContent = B.postfach.length + " brauchen Antwort";
-  $("postfach").replaceChildren(...(B.postfach.length ? B.postfach.map(m => h("li", {}, h("span", {}, m.von + " – " + m.betreff), h("button", {class: "link", onclick: () => entwurf(m.id, m.betreff)}, "Entwurf"))) : [h("li", {class: "leer"}, "Nichts offen")]));
+  const pf = B.postfach;
+  $("pf-anz").textContent = `${pf.filter(m => !m.gelesen).length} ungelesen · ${pf.filter(m => m.markiert).length} Antwort nötig`;
+  $("postfach").replaceChildren(...(pf.length ? pf.map(m => h("li", {onclick: () => mailZeigen(m)},
+    h("div", {class: "mz"}, h("div", {class: m.gelesen ? "" : "neu"}, m.von), h("div", {}, m.betreff)),
+    m.markiert ? h("span", {class: "pill warn"}, "Antwort nötig") : "",
+    h("small", {}, mailZeit(m.zeit)))) : [h("li", {class: "leer"}, "Keine Mails")]));
   const ho = Object.entries(k.hotline_offen);
   $("hotline").replaceChildren(...(ho.length ? ho.map(([a, n]) => h("li", {}, h("span", {}, a), h("span", {class: "num"}, n))) : [h("li", {class: "leer"}, "Keine offenen Anliegen")]));
   const sum = k.offene_rechnungen || 1;
@@ -343,7 +353,10 @@ function zeichnen() {
   $("k-kv").textContent = k.kv_offen; $("k-kv-p").textContent = k.kv_ueber_21 + " > 3 Wochen";
   $("k-auf").textContent = k.auftraege_offen; $("k-auf-p").textContent = eur(k.auftraege_summe);
   $("k-mahn").textContent = k.mahnung_3 + k.mahnung_4; $("k-mahn-p").textContent = eur(k.mahnung_summe);
-  $("k-abw").replaceChildren(...(k.abwesend.length ? k.abwesend.map(a => h("div", {}, h("b", {}, a.mitarbeiter), ` – ${a.art} bis ${new Date(a.bis + "T12:00").toLocaleDateString("de-DE")}`)) : [h("span", {class: "muted"}, "Alle da")]));
+  const abw = art => k.abwesend.filter(a => (a.art || "").toLowerCase() === art)
+    .map(a => `${a.mitarbeiter} (bis ${new Date(a.bis + "T12:00").toLocaleDateString("de-DE", {day: "2-digit", month: "2-digit"})})`).join(", ");
+  $("k-abw").replaceChildren(h("div", {}, h("b", {}, "Krank: "), abw("krank") || h("span", {class: "muted"}, "niemand")),
+    h("div", {}, h("b", {}, "Urlaub: "), abw("urlaub") || h("span", {class: "muted"}, "niemand")));
   $("pruefung").replaceChildren(...((B.rezeptpruefung || []).length ? B.rezeptpruefung.map(r => h("li", {style: "display:block"},
       h("div", {}, h("b", {}, r.kunde), ` – ${r.produkt} `, h("small", {}, `(${r.diagnose}, ${r.kasse})`)),
       h("div", {}, h("span", {class: "pill warn"}, "Risiko"), " ", h("small", {}, r.hinweis)))) : leer("Keine Auffälligkeiten bei den neuen Rezepten")));
@@ -401,6 +414,23 @@ async function fragen(text) {
 }
 
 function dialog(titel, ...inhalt) { $("dlg-titel").textContent = titel; $("dlg-body").replaceChildren(...inhalt); $("dlg").showModal(); }
+
+function mailZeit(z) {
+  const d = new Date(z);
+  if (isNaN(d)) return "";
+  return d.toDateString() === new Date().toDateString()
+    ? d.toLocaleTimeString("de-DE", {hour: "2-digit", minute: "2-digit"})
+    : d.toLocaleDateString("de-DE", {day: "2-digit", month: "2-digit"});
+}
+
+async function mailZeigen(m) {
+  const text = h("pre", {class: "mailtext"}, "Wird geladen …");
+  dialog(m.betreff || "(ohne Betreff)",
+    h("div", {}, h("b", {}, m.von), " ", h("small", {}, new Date(m.zeit).toLocaleString("de-DE", {dateStyle: "short", timeStyle: "short"}))),
+    text, h("button", {class: "btn", onclick: () => entwurf(m.id, m.betreff)}, "Antwort entwerfen"));
+  try { text.textContent = (await api("/api/mail/" + encodeURIComponent(m.id))).text; }
+  catch (e) { text.textContent = e.message; }
+}
 
 async function entwurf(mailId, titel) {
   const ta = h("textarea", {}, "Die KI schreibt einen Entwurf …");

@@ -120,8 +120,9 @@ class Dienst:
                 "aktion": p.get("aktion") if mail else "keine", "mail_id": mail,
             })
         weitere = [{"id": k["id"], "anzeige": k["anzeige"], "quelle": k["quelle"]} for k in kands if k["id"] not in benutzt]
-        mails = [{"id": m["id"], "von": m["von"], "betreff": m["betreff"], "zeit": m["zeit"]}
-                 for m in ol.get("mails", []) if m["markiert"]]
+        mails = [{"id": m["id"], "von": m["von"], "betreff": m["betreff"], "zeit": m["zeit"],
+                  "gelesen": m["gelesen"], "markiert": m["markiert"], "vorschau": " ".join(m["text"].split())[:140]}
+                 for m in sorted(ol.get("mails", []), key=lambda m: m["zeit"], reverse=True)]
         return {
             "erstellt": datetime.now().isoformat(timespec="minutes"), "heute": heute.isoformat(),
             "ohne_ki": ohne_ki, "modell": None if ohne_ki else self.cfg.modell,
@@ -174,6 +175,11 @@ class Dienst:
         antwort = self.ki.frage(b["kontext_ki"], [{"role": m["role"], "content": kz.schwaerzen(m["content"])} for m in verlauf],
                                 kz.schwaerzen(frage))
         return kz.zurueck(antwort)
+
+    def mail(self, mail_id: str) -> dict | None:
+        """Eine Mail aus seinem Postfach vollständig lesen (nur Anzeige, geht nicht an die KI)."""
+        ol = abholen.outlook_daten(self.graph, self.cfg.chef_postfach, self.heute())
+        return next((m for m in ol["mails"] if m["id"] == mail_id), None)
 
     def entwurf(self, mail_id: str) -> str:
         if not self.ki.aktiv:

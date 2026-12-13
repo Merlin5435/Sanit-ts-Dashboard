@@ -12,6 +12,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 sys.path.insert(0, ROOT)
 
 from dashboard.__main__ import baue_dienst  # noqa: E402
+from dashboard.app import abholen  # noqa: E402
 from dashboard.app.config import lade_config  # noqa: E402
 from dashboard.app.web import create_app  # noqa: E402
 from dashboard.testwelt.welt import KUNDEN  # noqa: E402
@@ -204,3 +205,15 @@ def test_vollversion_meldet_fehlende_einstellungen(monkeypatch):
     with pytest.raises(SystemExit) as e:
         baue_dienst_echt(lade_config(), db_pfad=":memory:")
     assert "SAN6_BASE_URL" in str(e.value)
+
+
+def test_outlook_postfach_zeigt_alle_mails(dienst):
+    dienst.abgleich()
+    c = create_app(dienst).test_client()
+    pf = c.get("/api/briefing").get_json()["postfach"]
+    assert len(pf) == len(dienst.welt.mails) and any(not m["markiert"] for m in pf)
+    assert [m["zeit"] for m in pf] == sorted((m["zeit"] for m in pf), reverse=True)
+    m = c.get("/api/mail/" + pf[0]["id"]).get_json()
+    assert m["text"] and m["betreff"] == pf[0]["betreff"]
+    assert c.get("/api/mail/gibtsnicht").status_code == 404
+    assert "<p>" not in abholen._als_text("<p>Hallo&nbsp;Chef</p><p>Gruß</p>")
