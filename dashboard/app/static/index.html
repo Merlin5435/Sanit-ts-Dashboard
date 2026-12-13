@@ -143,7 +143,7 @@ textarea{width:100%;min-height:260px;border:1px solid var(--line);border-radius:
   <div class="raster" id="raster">
 
     <section class="tile wichtig" data-id="wichtig">
-      <div class="thead"><h3>Am wichtigsten heute</h3><small id="geprueft"></small></div>
+      <div class="thead"><h3>Organisation</h3><small id="geprueft"></small></div>
       <div class="tbody">
         <p class="summary" id="zusammenfassung"></p>
         <ul class="items" id="punkte"></ul>
@@ -175,7 +175,6 @@ textarea{width:100%;min-height:260px;border:1px solid var(--line);border-radius:
     <section class="tile kpi" data-id="mahnung"><div class="thead"><h3>Mahnungen Stufe 3 + 4</h3><span class="pill bad" id="k-mahn-p"></span></div><div class="tbody"><div class="big num" id="k-mahn"></div></div></section>
     <section class="tile kpi" data-id="abwesend"><div class="thead"><h3>Abwesend heute</h3></div><div class="tbody"><div id="k-abw" style="font-size:13px"></div></div></section>
     <section class="tile" data-id="pruefung"><div class="thead"><h3>Rezeptprüfung vor der Abrechnung</h3><small>gegen Absetzungen der letzten 3 Wochen</small></div><div class="tbody"><ul class="rows" id="pruefung"></ul></div></section>
-    <section class="tile" data-id="telefonie"><div class="thead"><h3>KI-Telefonie gestern</h3><small title="Quelle: Hotline-Anbieter – in der Testversion simuliert">Anbieter</small></div><div class="tbody"><ul class="rows" id="telefonie"></ul></div></section>
     <section class="tile" data-id="abrechnung"><div class="thead"><h3>Offene Abrechnungen</h3><small id="abr-sum"></small></div><div class="tbody"><ul class="rows" id="abrechnung"></ul></div></section>
   </div>
 </div>
@@ -209,15 +208,15 @@ themeKnopf();
 /* ---------------------------------------------------------------- Kacheln: verschieben und Größe ändern */
 const STANDARD = [
   ["termine", 6, 3], ["postfach", 6, 3],
-  ["wichtig", 8, 6], ["assistent", 4, 3], ["hotline", 4, 3],
+  ["wichtig", 8, 6], ["opdetail", 4, 3], ["assistent", 4, 3],
   ["kv", 3, 1], ["auftraege", 3, 1], ["mahnung", 3, 1], ["abwesend", 3, 1],
   ["pruefung", 6, 3], ["abgleich", 6, 3],
   ["absetzungen", 4, 3], ["kvalt", 8, 3],
-  ["opdetail", 4, 3], ["abrechnung", 4, 3], ["telefonie", 4, 3],
+  ["abrechnung", 6, 3], ["hotline", 6, 3],
 ];
 const MIN = {kv: [2, 1], auftraege: [2, 1], mahnung: [2, 1], abwesend: [2, 1], wichtig: [4, 3], assistent: [3, 2]};
 const raster = $("raster");
-let layout = lese("dash-layout-v4");
+let layout = lese("dash-layout-v5");
 if (!Array.isArray(layout) || layout.length !== STANDARD.length) layout = STANDARD.map(x => [...x]);
 
 function anordnen() {
@@ -228,7 +227,7 @@ function anordnen() {
     raster.append(t);
   }
 }
-function speichern() { schreibe("dash-layout-v4", layout); }
+function speichern() { schreibe("dash-layout-v5", layout); }
 const eintrag = (id) => layout.find(x => x[0] === id);
 
 for (const t of raster.children) t.append(h("span", {class: "griff", title: "Größe ändern"}));
@@ -348,10 +347,6 @@ function zeichnen() {
   $("pruefung").replaceChildren(...((B.rezeptpruefung || []).length ? B.rezeptpruefung.map(r => h("li", {style: "display:block"},
       h("div", {}, h("b", {}, r.kunde), ` – ${r.produkt} `, h("small", {}, `(${r.diagnose}, ${r.kasse})`)),
       h("div", {}, h("span", {class: "pill warn"}, "Risiko"), " ", h("small", {}, r.hinweis)))) : leer("Keine Auffälligkeiten bei den neuen Rezepten")));
-  const t = k.telefonie;
-  $("telefonie").replaceChildren(...(t ? [zeile("Anrufe", t.anrufe), zeile("Direkt gelöst", `${t.geloest} (${Math.round(100 * t.geloest / t.anrufe)} %)`),
-      zeile("An Team weitergeleitet", t.weitergeleitet), zeile("Zufriedenheit", t.zufriedenheit.toLocaleString("de-DE") + " / 5", t.zufriedenheit < 4 ? "" : ""),
-      zeile("Unzufrieden", t.unzufrieden, t.unzufrieden ? "" : ""), zeile("Ø Gesprächsdauer", t.dauer_min.toLocaleString("de-DE") + " min")] : leer("Keine Daten vom Anbieter")));
   $("abr-sum").textContent = eur(k.abrechnungen_summe);
   $("abrechnung").replaceChildren(...(k.abrechnungen.length ? k.abrechnungen.map(a => zeile(`${a.kasse} · ${new Date(a.datum + "T12:00").toLocaleDateString("de-DE")}`, eur(a.summe))) : leer("Keine offenen Abrechnungen")));
 }
